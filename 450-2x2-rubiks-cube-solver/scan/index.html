@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>myCobot Pro 450 2x2 Solver</title>
+    <link rel="preload" as="image" href="/icons/up-arrow-cube_no_background.png">
+    <link rel="preload" as="image" href="/icons/cube-arrow-left_no_background.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            /* Notion Dark Mode Palette */
+            --bg-page: #191919;
+            --bg-panel: #202020;
+            --text-primary: #e3e3e3;
+            --text-secondary: #9b9a97;
+            --border-primary: rgba(255, 255, 255, 0.08);
+            --border-heavy: rgba(255, 255, 255, 0.16);
+            --accent-blue: #2eaadc;
+            --accent-blue-hover: #1e9acb;
+            --accent-green: #2ecc71;
+            --accent-green-hover: #27ae60;
+
+            /* Colores de celdas transparentes para escaneo (Modo Oscuro con transparencia) */
+            --cube-w-trans: rgba(255, 255, 255, 0.12);
+            --cube-y-trans: rgba(230, 190, 80, 0.12);
+            --cube-r-trans: rgba(235, 90, 90, 0.12);
+            /* Rosa */
+            --cube-o-trans: rgba(235, 130, 60, 0.12);
+            --cube-b-trans: rgba(70, 130, 180, 0.12);
+            --cube-g-trans: rgba(60, 160, 90, 0.12);
+
+            --cube-w-border: rgba(200, 200, 200, 0.6);
+            --cube-y-border: rgba(230, 190, 80, 0.8);
+            --cube-r-border: rgba(235, 90, 90, 0.8);
+            --cube-o-border: rgba(235, 130, 60, 0.8);
+            --cube-b-border: rgba(70, 130, 180, 0.8);
+            --cube-g-border: rgba(60, 160, 90, 0.8);
+
+            /* Colores de stickers sólidos en Mini-Mapa (slightly stronger pastels) */
+            --cube-w-solid: #f5f5f4;
+            --cube-y-solid: #ffd026;
+            --cube-r-solid: #ff8093;
+            /* Rosa */
+            --cube-o-solid: #ffae70;
+            --cube-b-solid: #70b3db;
+            --cube-g-solid: #95d5a2;
+            --cube-empty: #262626;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 18px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-primary);
+            background: var(--bg-page);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        h1 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: -0.3px;
+        }
+
+        .status-badge {
+            background: rgba(55, 53, 47, 0.05);
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            transition: all 0.2s ease;
+        }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 32px;
+            padding: 32px 40px;
+            flex-grow: 1;
+            max-width: 1300px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Panel Izquierdo: Escáner y Cámara */
+        .scanner-card {
+            background: var(--bg-page);
+            border-radius: 6px;
+            border: 1px solid var(--border-primary);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #121212;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-bottom: 1px solid var(--border-primary);
+        }
+
+        .video-overlay-badge {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(32, 32, 32, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 50;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .video-arrow-graphic {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .video-arrow-text {
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .video-arrow-graphic.arrow-up {
+            animation: bounce-v 1.5s infinite ease-in-out;
+        }
+
+        .video-arrow-graphic.arrow-left {
+            animation: bounce-h 1.5s infinite ease-in-out;
+        }
+
+        .video-arrow-graphic.arrow-right {
+            animation: bounce-h-right 1.5s infinite ease-in-out;
+        }
+
+        .video-arrow-graphic.arrow-down {
+            animation: bounce-v-down 1.5s infinite ease-in-out;
+        }
+
+        @keyframes bounce-v {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-4px);
+            }
+        }
+
+        @keyframes bounce-h {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            50% {
+                transform: translateX(-4px);
+            }
+        }
+
+        @keyframes bounce-h-right {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            50% {
+                transform: translateX(4px);
+            }
+        }
+
+        @keyframes bounce-v-down {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(4px);
+            }
+        }
+
+        /* Source MJPEG <img> (hidden), canvas is visible */
+        #webcam-video {
+            display: none;
+        }
+
+        #camera-preview {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Cuadrícula de alineación con Transparencia Notion */
+        .grid-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 240px;
+            height: 240px;
+            z-index: 10;
+            border: 1.5px solid rgba(55, 53, 47, 0.2);
+            border-radius: 4px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            overflow: hidden;
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .grid-cell {
+            border: 1.5px solid rgba(255, 255, 255, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+
+        .grid-cell:hover {
+            background: rgba(255, 255, 255, 0.15) !important;
+        }
+
+        /* Instrucciones de rotación y Flechas */
+        .instruction-bar {
+            padding: 16px 20px;
+            background: rgba(55, 53, 47, 0.03);
+            border-radius: 4px;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .arrow-container {
+            width: 64px;
+            min-height: 64px;
+            border-radius: 4px;
+            background: rgba(55, 53, 47, 0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 4px;
+        }
+
+        .arrow-graphic {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .guide-icon-img {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* PNG icons are black-on-transparent; invert for dark UI */
+        img.guide-icon-img {
+            filter: invert(1);
+        }
+
+        .video-arrow-graphic .guide-icon-img {
+            width: 40px;
+            height: 40px;
+        }
+
+        .arrow-text {
+            font-size: 0.58rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            text-align: center;
+            line-height: 1.25;
+            max-width: 62px;
+        }
+
+        .instruction-content {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .instruction-title {
+            color: var(--text-primary);
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .instruction-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+
+        .guide-icon-slot {
+            position: relative;
+            width: 48px;
+            height: 48px;
+        }
+
+        .guide-icon-slot .guide-icon-img {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+        }
+
+        .guide-icon-slot .guide-icon-img.is-hidden {
+            display: none !important;
+        }
+
+        .video-arrow-graphic.guide-icon-slot {
+            width: 40px;
+            height: 40px;
+        }
+
+        .video-arrow-graphic.guide-icon-slot .guide-icon-img {
+            width: 40px;
+            height: 40px;
+        }
+
+        /* Barra de progreso de escaneo */
+        .progress-bar {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 2px;
+            padding: 12px 20px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border-primary);
+        }
+
+        .progress-step {
+            height: 24px;
+            border-radius: 3px;
+            background: rgba(55, 53, 47, 0.04);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+        }
+
+        .progress-step.active {
+            background: rgba(55, 53, 47, 0.08);
+            border: 1px solid rgba(55, 53, 47, 0.2);
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .progress-step.completed {
+            background: rgba(15, 123, 78, 0.06);
+            color: #0f7b4e;
+            border: 1px solid rgba(15, 123, 78, 0.2);
+            font-weight: 600;
+        }
+
+        /* Panel Derecho: Mini-Mapa 2D en cruz y botones */
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .panel-card {
+            background: var(--bg-page);
+            border-radius: 6px;
+            border: 1px solid var(--border-primary);
+            padding: 24px;
+        }
+
+        .panel-card-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 20px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-primary);
+            padding-bottom: 10px;
+        }
+
+        .panel-card-title > span:first-child {
+            flex-shrink: 0;
+        }
+
+        #validation-counts {
+            font-size: 0.62rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            text-transform: none;
+            letter-spacing: 0;
+            flex-shrink: 1;
+            min-width: 0;
+        }
+
+        /* Despliegue en cruz 2D */
+        .cube-cross {
+            display: grid;
+            grid-template-columns: repeat(4, 52px);
+            grid-template-rows: repeat(3, 52px);
+            gap: 6px;
+            justify-content: center;
+            margin: 24px auto;
+        }
+
+        .face-box {
+            width: 52px;
+            height: 52px;
+            border-radius: 4px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 2px;
+            background: var(--bg-panel);
+            border: 1px dashed var(--border-heavy);
+            padding: 2px;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .face-box.active {
+            border: 1.5px solid var(--accent-blue);
+            background: var(--bg-page);
+        }
+
+        .face-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: rgba(55, 53, 47, 0.15);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .mini-sticker {
+            border-radius: 2px;
+            border: 1px solid rgba(55, 53, 47, 0.08);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+            z-index: 20;
+        }
+
+        .mini-sticker:hover {
+            transform: scale(1.08);
+        }
+
+        .pos-u {
+            grid-column: 2;
+            grid-row: 1;
+        }
+
+        .pos-l {
+            grid-column: 1;
+            grid-row: 2;
+        }
+
+        .pos-f {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
+        .pos-r {
+            grid-column: 3;
+            grid-row: 2;
+        }
+
+        .pos-b {
+            grid-column: 4;
+            grid-row: 2;
+        }
+
+        .pos-d {
+            grid-column: 2;
+            grid-row: 3;
+        }
+
+        /* Botones de control minimalistas */
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 8px 14px;
+            border-radius: 4px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background 100ms ease, border-color 100ms ease;
+            border: 1px solid var(--border-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--border-heavy);
+        }
+
+        .btn-primary {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border-heavy);
+            color: var(--text-primary);
+        }
+
+        .btn-primary:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-primary:disabled {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-primary);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .btn-green {
+            background: rgba(46, 204, 113, 0.08);
+            border: 1px solid rgba(46, 204, 113, 0.25);
+            color: #58d68d;
+            font-weight: 600;
+        }
+
+        .btn-green:hover:not(:disabled) {
+            background: rgba(46, 204, 113, 0.16);
+            border-color: rgba(46, 204, 113, 0.4);
+        }
+
+        .btn-green:disabled {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-primary);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Panel de solución */
+        .solution-panel {
+            background: var(--bg-panel);
+            border-radius: 4px;
+            padding: 16px;
+            border: 1px solid var(--border-primary);
+            margin-top: 15px;
+            display: none;
+        }
+
+        .solution-title {
+            color: var(--accent-green);
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .step-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .step-item {
+            background: var(--bg-page);
+            border: 1px solid var(--border-primary);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            display: flex;
+            justify-content: space-between;
+            color: var(--text-primary);
+        }
+
+        .step-num {
+            font-weight: 600;
+            color: #0f7b4e;
+            background: rgba(15, 123, 78, 0.08);
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        /* Clases de colores transparentes (escáner) */
+        .c-w {
+            background-color: var(--cube-w-trans) !important;
+            border-color: var(--cube-w-border) !important;
+        }
+
+        .c-y {
+            background-color: var(--cube-y-trans) !important;
+            border-color: var(--cube-y-border) !important;
+        }
+
+        .c-r {
+            background-color: var(--cube-r-trans) !important;
+            border-color: var(--cube-r-border) !important;
+        }
+
+        /* Rosa */
+        .c-o {
+            background-color: var(--cube-o-trans) !important;
+            border-color: var(--cube-o-border) !important;
+        }
+
+        .c-b {
+            background-color: var(--cube-b-trans) !important;
+            border-color: var(--cube-b-border) !important;
+        }
+
+        .c-g {
+            background-color: var(--cube-g-trans) !important;
+            border-color: var(--cube-g-border) !important;
+        }
+
+        /* Clases de colores sólidos (mini-mapa) */
+        .solid-w {
+            background-color: var(--cube-w-solid) !important;
+        }
+
+        .solid-y {
+            background-color: var(--cube-y-solid) !important;
+        }
+
+        .solid-r {
+            background-color: var(--cube-r-solid) !important;
+        }
+
+        .solid-o {
+            background-color: var(--cube-o-solid) !important;
+        }
+
+        .solid-b {
+            background-color: var(--cube-b-solid) !important;
+        }
+
+        .solid-g {
+            background-color: var(--cube-g-solid) !important;
+        }
+
+        .solid-empty {
+            background-color: var(--cube-empty) !important;
+        }
+
+        /* Estilos de la recreación 3D del Cubo en la Plataforma */
+        .scene3d {
+            width: 100%;
+            height: 240px;
+            perspective: 800px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: #111111;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        .cube-wrapper {
+            width: 80px;
+            height: 80px;
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateX(-20deg) rotateY(-40deg);
+        }
+
+        .cube3d {
+            width: 80px;
+            height: 80px;
+            position: absolute;
+            transform-style: preserve-3d;
+            transform: translateY(-20px);
+            /* Eleva el cubo sobre la plataforma */
+        }
+
+        .face3d {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 2px;
+            background: #191919;
+            border: 1.5px solid #191919;
+            box-sizing: border-box;
+            backface-visibility: hidden;
+        }
+
+        /* Ubicaciones de las caras del cubo 3D */
+        .face3d-u {
+            transform: rotateX(90deg) translateZ(40px);
+        }
+
+        .face3d-d {
+            transform: rotateX(-90deg) translateZ(40px);
+        }
+
+        .face3d-f {
+            transform: translateZ(40px);
+        }
+
+        .face3d-b {
+            transform: rotateY(180deg) translateZ(40px);
+        }
+
+        .face3d-l {
+            transform: rotateY(-90deg) translateZ(40px);
+        }
+
+        .face3d-r {
+            transform: rotateY(90deg) translateZ(40px);
+        }
+
+        .sticker3d {
+            border-radius: 2px;
+            background-color: var(--cube-empty);
+            border: 0.5px solid rgba(0, 0, 0, 0.3);
+            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.15);
+            transition: background-color 0.3s ease;
+        }
+
+        /* Plataforma plana inferior */
+        .platform3d {
+            position: absolute;
+            width: 160px;
+            height: 160px;
+            left: 50%;
+            top: 50%;
+            margin-left: -80px;
+            margin-top: -80px;
+            background: rgba(46, 204, 113, 0.04);
+            border: 1.5px dashed rgba(46, 204, 113, 0.35);
+            border-radius: 6px;
+            transform: rotateX(90deg) translateZ(-20px);
+            transform-style: preserve-3d;
+            box-sizing: border-box;
+        }
+
+        /* Etiquetas direccionales de la plataforma en proyección 3D */
+        .label-3d {
+            position: absolute;
+            font-size: 0.55rem;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .label-f {
+            bottom: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #2ecc71;
+        }
+
+        .label-r {
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%) rotate(90deg);
+        }
+
+        .label-b {
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .label-l {
+            left: 6px;
+            top: 50%;
+            transform: translateY(-50%) rotate(-90deg);
+        }
+
+        /* Spinner & Execution Styles */
+        @keyframes rotate {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+        @keyframes dash {
+            0% {
+                stroke-dasharray: 1, 150;
+                stroke-dashoffset: 0;
+            }
+            50% {
+                stroke-dasharray: 90, 150;
+                stroke-dashoffset: -35;
+            }
+            100% {
+                stroke-dasharray: 90, 150;
+                stroke-dashoffset: -124;
+            }
+        }
+        .spinner {
+            animation: rotate 2s linear infinite;
+        }
+        .spinner circle {
+            stroke: currentColor;
+            stroke-linecap: round;
+            animation: dash 1.5s ease-in-out infinite;
+        }
+        #btn-execute:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+            box-shadow: 0 6px 20px rgba(104, 7, 249, 0.45);
+        }
+        #btn-execute:active {
+            transform: translateY(1px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>myCobot Pro 450 2x2 Solver</h1>
+        <div style="display:flex;align-items:center;gap:12px;">
+            <a href="/calibrate.html"
+                style="font-size:0.75rem;color:var(--accent-orange);text-decoration:none;font-weight:500;">Calibración
+                (temp)</a>
+            <div id="status" class="status-badge">Face U</div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Left Column: Video Scanner -->
+        <div class="scanner-card">
+            <!-- Progress Bar -->
+            <div class="progress-bar">
+                <div class="progress-step active" id="prog-U">U</div>
+                <div class="progress-step" id="prog-F">F</div>
+                <div class="progress-step" id="prog-R">R</div>
+                <div class="progress-step" id="prog-B">B</div>
+                <div class="progress-step" id="prog-L">L</div>
+                <div class="progress-step" id="prog-D">D</div>
+            </div>
+
+            <div class="video-container">
+                <!-- MJPEG stream goes into <img>, hidden source; canvas is visible -->
+                <img id="webcam-video" alt="" style="display:none">
+                <canvas id="camera-preview" width="640" height="480"></canvas>
+
+                <!-- Transparent 2x2 Alignment Grid -->
+                <div class="grid-overlay" id="grid">
+                    <div class="grid-cell" id="cell-0" onclick="cycleCell(0)">W</div>
+                    <div class="grid-cell" id="cell-1" onclick="cycleCell(1)">W</div>
+                    <div class="grid-cell" id="cell-2" onclick="cycleCell(2)">W</div>
+                    <div class="grid-cell" id="cell-3" onclick="cycleCell(3)">W</div>
+                </div>
+
+                <!-- Floating Video HUD Badge -->
+                <div id="video-dir-badge" class="video-overlay-badge">
+                    <div id="video-dir-arrow" class="video-arrow-graphic guide-icon-slot">
+                        <svg id="video-icon-init" class="guide-icon-img" viewBox="0 0 32 32" fill="none">
+                            <rect x="8" y="8" width="16" height="16" rx="2" stroke="#888" stroke-width="1.5"
+                                fill="rgba(46,170,220,0.12)" />
+                        </svg>
+                        <img id="video-icon-up" class="guide-icon-img is-hidden" src="/icons/up-arrow-cube_no_background.png"
+                            alt="" decoding="async" fetchpriority="high">
+                        <img id="video-icon-left" class="guide-icon-img is-hidden" src="/icons/cube-arrow-left_no_background.png"
+                            alt="" decoding="async" fetchpriority="high">
+                    </div>
+                    <div id="video-dir-text" class="video-arrow-text">Initial</div>
+                </div>
+            </div>
+
+            <!-- Dynamic Guide and Directional Indicator -->
+            <div class="instruction-bar">
+                <div class="arrow-container">
+                    <div id="visual-arrow" class="arrow-graphic guide-icon-slot">
+                        <svg id="panel-icon-init" class="guide-icon-img" viewBox="0 0 32 32" fill="none">
+                            <rect x="8" y="8" width="16" height="16" rx="2" stroke="#888" stroke-width="1.5"
+                                fill="rgba(46,170,220,0.12)" />
+                        </svg>
+                        <img id="panel-icon-up" class="guide-icon-img is-hidden" src="/icons/up-arrow-cube_no_background.png"
+                            alt="" decoding="async" fetchpriority="high">
+                        <img id="panel-icon-left" class="guide-icon-img is-hidden" src="/icons/cube-arrow-left_no_background.png"
+                            alt="" decoding="async" fetchpriority="high">
+                    </div>
+                    <div id="visual-arrow-desc" class="arrow-text">Initial</div>
+                </div>
+                <div class="instruction-content">
+                    <div class="instruction-title" id="guide-title font-semibold text-sm">Face U</div>
+                    <div class="instruction-text" id="guide-desc">Hold U toward the camera. Align the face with the
+                        grid, then press Capture.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: 2D Map, 3D View and Controls -->
+        <div class="control-panel">
+            <div class="panel-card">
+                <div class="panel-card-title">
+                    <span>2D Cross Map</span>
+                    <span id="validation-counts">W:0 Y:0 R:0 O:0 B:0 G:0</span>
+                </div>
+
+                <!-- Unfolded 2D Cube Cross Map -->
+                <div class="cube-cross">
+                    <!-- U Face -->
+                    <div class="face-box pos-u active" id="face-box-U">
+                        <div class="face-label">U</div>
+                    </div>
+                    <!-- L Face -->
+                    <div class="face-box pos-l" id="face-box-L">
+                        <div class="face-label">L</div>
+                    </div>
+                    <!-- F Face -->
+                    <div class="face-box pos-f" id="face-box-F">
+                        <div class="face-label">F</div>
+                    </div>
+                    <!-- R Face -->
+                    <div class="face-box pos-r" id="face-box-R">
+                        <div class="face-label">R</div>
+                    </div>
+                    <!-- B Face -->
+                    <div class="face-box pos-b" id="face-box-B">
+                        <div class="face-label">B</div>
+                    </div>
+                    <!-- D Face -->
+                    <div class="face-box pos-d" id="face-box-D">
+                        <div class="face-label">D</div>
+                    </div>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn-primary" id="btn-capture" onclick="captureFace()">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24" style="margin-right: 2px;">
+                            <path d="M5 12h14M12 5l7 7-7 7" />
+                        </svg>
+                        Capture (Space)
+                    </button>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <button onclick="goToPrevFace()">Back (R)</button>
+                        <button onclick="resetAll()">Reset</button>
+                    </div>
+                    <button class="btn-green" id="btn-solve" onclick="sendToSolver()" disabled>
+                        Solve Cube (PDDL)
+                    </button>
+                </div>
+
+                <!-- Optimal BFS Solution Step List -->
+                <div class="solution-panel" id="solution-box">
+                    <div class="solution-title">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
+                            viewBox="0 0 24 24" style="margin-right: 2px;">
+                            <path d="M20 6L9 17l-5-5" />
+                        </svg>
+                        Optimal Solution:
+                    </div>
+                    <div class="step-list" id="steps-container">
+                        <!-- Dynamic Steps -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Permanent Interactive 3D View -->
+            <div class="panel-card">
+                <div class="panel-card-title">
+                    <span>Interactive 3D View</span>
+                    <span
+                        style="font-size: 0.7rem; color: var(--text-secondary); text-transform: none; font-weight: normal;">
+                        U: <span id="robot-color-up"
+                            style="font-weight: 600; text-transform: uppercase; color: var(--accent-green);">-</span> |
+                        F: <span id="robot-color-front"
+                            style="font-weight: 600; text-transform: uppercase; color: var(--accent-green);">-</span>
+                    </span>
+                </div>
+                <div class="scene3d" id="interactive-scene" style="margin-top: 0; cursor: grab; user-select: none;">
+                    <div class="cube-wrapper" id="cube-wrapper-3d">
+                        <!-- Bottom platform -->
+                        <div class="platform3d">
+                            <div class="label-3d label-f">Front</div>
+                            <div class="label-3d label-r">Right</div>
+                            <div class="label-3d label-b">Back</div>
+                            <div class="label-3d label-l">Left</div>
+                        </div>
+
+                        <!-- 3D CSS Cube -->
+                        <div class="cube3d">
+                            <!-- U Face -->
+                            <div class="face3d face3d-u" id="face3d-U">
+                                <div class="sticker3d" id="s3d-U-0"></div>
+                                <div class="sticker3d" id="s3d-U-1"></div>
+                                <div class="sticker3d" id="s3d-U-2"></div>
+                                <div class="sticker3d" id="s3d-U-3"></div>
+                            </div>
+                            <!-- D Face -->
+                            <div class="face3d face3d-d" id="face3d-D">
+                                <div class="sticker3d" id="s3d-D-0"></div>
+                                <div class="sticker3d" id="s3d-D-1"></div>
+                                <div class="sticker3d" id="s3d-D-2"></div>
+                                <div class="sticker3d" id="s3d-D-3"></div>
+                            </div>
+                            <!-- F Face -->
+                            <div class="face3d face3d-f" id="face3d-F">
+                                <div class="sticker3d" id="s3d-F-0"></div>
+                                <div class="sticker3d" id="s3d-F-1"></div>
+                                <div class="sticker3d" id="s3d-F-2"></div>
+                                <div class="sticker3d" id="s3d-F-3"></div>
+                            </div>
+                            <!-- B Face -->
+                            <div class="face3d face3d-b" id="face3d-B">
+                                <div class="sticker3d" id="s3d-B-0"></div>
+                                <div class="sticker3d" id="s3d-B-1"></div>
+                                <div class="sticker3d" id="s3d-B-2"></div>
+                                <div class="sticker3d" id="s3d-B-3"></div>
+                            </div>
+                            <!-- L Face -->
+                            <div class="face3d face3d-l" id="face3d-L">
+                                <div class="sticker3d" id="s3d-L-0"></div>
+                                <div class="sticker3d" id="s3d-L-1"></div>
+                                <div class="sticker3d" id="s3d-L-2"></div>
+                                <div class="sticker3d" id="s3d-L-3"></div>
+                            </div>
+                            <!-- R Face -->
+                            <div class="face3d face3d-r" id="face3d-R">
+                                <div class="sticker3d" id="s3d-R-0"></div>
+                                <div class="sticker3d" id="s3d-R-1"></div>
+                                <div class="sticker3d" id="s3d-R-2"></div>
+                                <div class="sticker3d" id="s3d-R-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/cube-interp.js"></script>
+    <script>
+        const COLOR_CLASSES = { "W": "c-w", "Y": "c-y", "R": "c-r", "O": "c-o", "B": "c-b", "G": "c-g" };
+        const SOLID_COLOR_CLASSES = { "W": "solid-w", "Y": "solid-y", "R": "solid-r", "O": "solid-o", "B": "solid-b", "G": "solid-g" };
+        const COLOR_LIST = ["W", "Y", "R", "O", "B", "G"];
+
+        // Raw capture: faceData[scanStep] = colors as photographed at that scan step.
+        // scanKey == physical face: FACE_ORDER = ["U","F","R","B","L","D"] is the capture order.
+
+        const SCAN_CORNERS = {
+            U: ["ubl", "ubr", "ufl", "ufr"],
+            F: ["ufl", "ufr", "dfl", "dfr"],
+            R: ["ufr", "ubr", "dfr", "dbr"],
+            B: ["ubr", "ubl", "dbr", "dbl"],
+            L: ["ubl", "ufl", "dbl", "dfl"],
+            D: ["dfl", "dfr", "dbl", "dbr"]
+        };
+
+        let faceIdx = 0;
+        let faceData = {}; // raw per scan step (U,F,R,B,L,D capture order)
+        let activeColors = ["W", "W", "W", "W"];
+
+        function liveScanContext() {
+            if (faceIdx >= 6) return null;
+            return { scanStep: FACE_ORDER[faceIdx], activeColors };
+        }
+
+        /** Physical cube face colors from raw captures. */
+        function getCubeFaceColorsForView(cubeFace) {
+            return getCubeFaceColors(cubeFace, faceData, liveScanContext());
+        }
+
+        function buildSolverFaceData() {
+            const out = {};
+            FACE_ORDER.forEach(face => {
+                const colors = getCubeFaceColorsForView(face);
+                if (colors) out[face] = colors;
+            });
+            return out;
+        }
+
+        function refreshCrossMap() {
+            FACE_ORDER.forEach(face => {
+                const colors = getCubeFaceColorsForView(face);
+                if (colors) renderMiniMapFace(face, colors);
+            });
+        }
+
+        // Rotation hints (UI only). PNGs stay in DOM — toggled, not re-created each step.
+        const GUIDE_ICON_IDS = ["panel", "video"];
+
+        function preloadGuideIcons() {
+            ["/icons/up-arrow-cube_no_background.png", "/icons/cube-arrow-left_no_background.png"].forEach(src => {
+                const img = new Image();
+                img.src = src;
+            });
+        }
+
+        function setGuideIconKind(kind) {
+            GUIDE_ICON_IDS.forEach(prefix => {
+                ["init", "up", "left"].forEach(k => {
+                    const el = document.getElementById(`${prefix}-icon-${k}`);
+                    if (el) el.classList.toggle("is-hidden", k !== kind);
+                });
+            });
+        }
+
+        const ROTATE_GUIDES = {
+            "U": {
+                title: "Face U",
+                desc: "Hold U toward the camera. Align the face with the grid, then press Capture.",
+                arrowDesc: "Initial",
+                iconKind: "init",
+                anim: ""
+            },
+            "F": {
+                title: "Face F",
+                desc: "Tilt the cube up so F is centered in the grid. Keep U pointing up.",
+                arrowDesc: "Rotate up",
+                iconKind: "up",
+                anim: "up"
+            },
+            "R": {
+                title: "Face R",
+                desc: "Keep U on top. Turn the whole cube left on the Z axis until R is centered.",
+                arrowDesc: "Rotate left",
+                iconKind: "left",
+                anim: "left"
+            },
+            "B": {
+                title: "Face B",
+                desc: "Keep U on top. Turn left on Z again until B is centered in the grid.",
+                arrowDesc: "Rotate left",
+                iconKind: "left",
+                anim: "left"
+            },
+            "L": {
+                title: "Face L",
+                desc: "Keep U on top. Turn left on Z once more until L is centered.",
+                arrowDesc: "Rotate left",
+                iconKind: "left",
+                anim: "left"
+            },
+            "D": {
+                title: "Face D",
+                desc: "Tilt up so D faces the camera. Align with the grid and capture.",
+                arrowDesc: "Rotate up",
+                iconKind: "up",
+                anim: "up"
+            }
+        };
+
+        preloadGuideIcons();
+
+        const video = document.getElementById("webcam-video");   // ahora es <img> MJPEG
+        const preview = document.getElementById("camera-preview");
+        const previewCtx = preview.getContext("2d", { willReadFrequently: true });
+
+        //  D435 MJPEG stream (backend Python /video endpoint) 
+        video.src = "/video";
+        
+        video.onload = () => {
+            // <img> usa naturalWidth/naturalHeight (no videoWidth)
+            preview.width = video.naturalWidth || 640;
+            preview.height = video.naturalHeight || 480;
+            requestAnimationFrame(cameraLoop);
+        };
+        
+        video.onerror = () => {
+            console.warn("[D435] MJPEG stream no disponible. Server corriendo?");
+            preview.width = 640;
+            preview.height = 480;
+            requestAnimationFrame(cameraLoop);
+        };
+        
+        // Poll until MJPEG is ready (some browsers do not fire onload for <img> MJPEG)
+        const checkInterval = setInterval(() => {
+            if (video.naturalWidth > 0) {
+                preview.width = video.naturalWidth;
+                preview.height = video.naturalHeight;
+                clearInterval(checkInterval);
+                // Ensure cameraLoop is already running
+                if (!_loopStarted) {
+                    _loopStarted = true;
+                    requestAnimationFrame(cameraLoop);
+                }
+            }
+        }, 300);
+
+        let _loopStarted = false;
+
+        let lastColorSample = 0;
+
+        function drawCameraPreview() {
+            // <img> MJPEG: use complete + naturalWidth to check whether it is ready
+            if (!video.complete || video.naturalWidth === 0) return;
+            previewCtx.setTransform(1, 0, 0, 1, 0, 0);
+            previewCtx.clearRect(0, 0, preview.width, preview.height);
+            // D435 mirror flip: remove the flip or keep it, depending on your mounting orientation
+            previewCtx.translate(preview.width, 0);
+            previewCtx.scale(-1, 1);
+            previewCtx.drawImage(video, 0, 0, preview.width, preview.height);
+            previewCtx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+
+        function sampleColorsFromVideo() {
+            if (!video.complete || video.naturalWidth === 0) return;
+
+            const previewRect = preview.getBoundingClientRect();
+            if (previewRect.width === 0 || previewRect.height === 0) return;
+
+            for (let i = 0; i < 4; i++) {
+                const cell = document.getElementById(`cell-${i}`);
+                const cellRect = cell.getBoundingClientRect();
+                const cx = Math.floor(
+                    ((cellRect.left + cellRect.width / 2 - previewRect.left) / previewRect.width) * preview.width
+                );
+                const cy = Math.floor(
+                    ((cellRect.top + cellRect.height / 2 - previewRect.top) / previewRect.height) * preview.height
+                );
+
+                const imgData = previewCtx.getImageData(cx - 3, cy - 3, 7, 7).data;
+                let r = 0, g = 0, b = 0;
+                for (let p = 0; p < imgData.length; p += 4) {
+                    r += imgData[p];
+                    g += imgData[p + 1];
+                    b += imgData[p + 2];
+                }
+                const n = imgData.length / 4;
+                activeColors[i] = classifyColorRGB(Math.floor(r / n), Math.floor(g / n), Math.floor(b / n));
+            }
+            updateGridDisplay();
+        }
+
+        function cameraLoop() {
+            drawCameraPreview();
+            const now = Date.now();
+            if (now - lastColorSample >= 100) {
+                sampleColorsFromVideo();
+                lastColorSample = now;
+            }
+            requestAnimationFrame(cameraLoop);
+        }
+
+        // Umbrales de clasificación de color HSV relajados e indulgentes
+        function classifyColorRGB(r, g, b) {
+            let rf = r / 255, gf = g / 255, bf = b / 255;
+            let max = Math.max(rf, gf, bf), min = Math.min(rf, gf, bf);
+            let h, s, v = max;
+            let d = max - min;
+            s = max === 0 ? 0 : d / max;
+
+            if (max === min) {
+                h = 0;
+            } else {
+                switch (max) {
+                    case rf: h = (gf - bf) / d + (gf < bf ? 6 : 0); break;
+                    case gf: h = (bf - rf) / d + 2; break;
+                    case bf: h = (rf - gf) / d + 4; break;
+                }
+                h /= 6;
+            }
+            h *= 360; s *= 100; v *= 100;
+
+            // 1. Blanco: Muy baja saturación, O brillo intenso con saturación media (típico de reflejo de luz)
+            if (s < 22) return "W";
+            if (v > 82 && s < 36) return "W"; // Glare/Reflejo sobre cara blanca
+            if (r > 195 && g > 195 && b > 195) return "W"; // Sobreexposición blanca
+
+            // 2. Azul (saturado significativamente para distinguirlo de reflejo azulado en blanco)
+            if (h >= 160 && h < 250 && s >= 24) return "B";
+
+            // 3. Verde
+            if (h >= 70 && h < 160) return "G";
+
+            // 4. Amarillo: optimizado para iluminación débil
+            if (h >= 38 && h < 70) return "Y";
+
+            // 5. Naranja
+            if (h >= 12 && h < 38) return "O";
+
+            // 6. Rosa / Rojo (F)
+            if (h < 12 || h >= 320) return "R";
+
+            // Redundancias RGB por seguridad
+            if (r > 150 && g > 150 && b > 150 && Math.abs(r - g) < 25 && Math.abs(r - b) < 25) return "W";
+            if (r > 150 && g > 140 && b < 100) return "Y";
+            if (r > 150 && b > 100 && g < 100) return "R";
+
+            return "W";
+        }
+
+        function updateGridDisplay() {
+            for (let i = 0; i < 4; i++) {
+                const cell = document.getElementById(`cell-${i}`);
+                const c = activeColors[i];
+                cell.className = `grid-cell ${COLOR_CLASSES[c]}`;
+                cell.innerText = c === "R" ? "R" : c;
+            }
+            updateStickerCounts();
+            update3DCube();
+        }
+
+        function cycleCell(cellIdx) {
+            const currentC = activeColors[cellIdx];
+            const nextIdx = (COLOR_LIST.indexOf(currentC) + 1) % COLOR_LIST.length;
+            activeColors[cellIdx] = COLOR_LIST[nextIdx];
+            updateGridDisplay();
+        }
+
+        function captureFace() {
+            if (faceIdx >= 6) {
+                console.warn("[captureFace] All 6 faces already marked, ignoring call " + (faceIdx + 1));
+                return;
+            }
+            const face = FACE_ORDER[faceIdx];
+            faceData[face] = [...activeColors];
+            refreshCrossMap();
+            update3DCube();
+
+            if (faceIdx < 5) {
+                faceIdx++;
+                updateUIState();
+            } else {
+                faceIdx = 6;
+                updateUIState();
+                checkGlobalValidity();
+            }
+        }
+
+        function renderMiniMapFace(face, colors) {
+            const box = document.getElementById(`face-box-${face}`);
+            box.innerHTML = `<div class="face-label">${face}</div>`;
+
+            for (let i = 0; i < 4; i++) {
+                const sticker = document.createElement("div");
+                sticker.className = `mini-sticker ${SOLID_COLOR_CLASSES[colors[i]]}`;
+                sticker.setAttribute("onclick", `cycleMiniSticker('${face}', ${i})`);
+                box.appendChild(sticker);
+            }
+        }
+
+        function cycleMiniSticker(cubeFace, stickerIdx) {
+            const { scanKey, remap } = CUBE_INTERPRET[cubeFace];
+            if (!faceData[scanKey]) return;
+            const rawIdx = remap[stickerIdx];
+            const currentC = faceData[scanKey][rawIdx];
+            const nextIdx = (COLOR_LIST.indexOf(currentC) + 1) % COLOR_LIST.length;
+            faceData[scanKey][rawIdx] = COLOR_LIST[nextIdx];
+            refreshCrossMap();
+            updateStickerCounts();
+            checkGlobalValidity();
+            update3DCube();
+        }
+
+        function goToPrevFace() {
+            if (faceIdx > 0) {
+                faceIdx = Math.min(faceIdx - 1, 5);
+                const prevFace = FACE_ORDER[faceIdx];
+                if (faceData[prevFace]) {
+                    activeColors = [...faceData[prevFace]];
+                }
+                updateUIState();
+                document.getElementById("btn-solve").disabled = true;
+            }
+        }
+
+        function updateUIState() {
+            const face = FACE_ORDER[faceIdx] || "D";
+
+            if (faceIdx >= 6) {
+                document.getElementById("status").innerText = "Complete";
+                document.getElementById("status").className = "status-badge";
+                document.getElementById("status").removeAttribute("style");
+
+                const videoArrow = document.getElementById("video-dir-arrow");
+                const videoText = document.getElementById("video-dir-text");
+                videoArrow.style.display = "none";
+                videoText.innerText = "Done";
+
+                FACE_ORDER.forEach((f) => {
+                    const step = document.getElementById(`prog-${f}`);
+                    step.className = "progress-step";
+                    if (faceData[f]) step.classList.add("completed");
+                });
+                update3DCube();
+                return;
+            }
+
+            document.getElementById("status").innerText = `Face ${face}`;
+            document.getElementById("status").className = "status-badge";
+            document.getElementById("status").removeAttribute("style");
+
+            const guide = ROTATE_GUIDES[face];
+            document.getElementById("guide-title font-semibold text-sm").innerText = guide.title;
+            document.getElementById("guide-desc").innerText = guide.desc;
+            document.getElementById("visual-arrow-desc").innerText = guide.arrowDesc;
+            setGuideIconKind(guide.iconKind);
+
+            const videoArrow = document.getElementById("video-dir-arrow");
+            const videoText = document.getElementById("video-dir-text");
+            videoArrow.style.display = "";
+            videoText.innerText = guide.arrowDesc;
+
+            videoArrow.className = "video-arrow-graphic guide-icon-slot";
+            if (guide.anim === "up") videoArrow.classList.add("arrow-up");
+            else if (guide.anim === "left") videoArrow.classList.add("arrow-left");
+
+            FACE_ORDER.forEach((f) => {
+                const step = document.getElementById(`prog-${f}`);
+                step.className = "progress-step";
+                if (f === face) step.classList.add("active");
+                if (faceData[f]) step.classList.add("completed");
+            });
+
+            document.querySelectorAll(".face-box").forEach(box => box.classList.remove("active"));
+            document.getElementById(`face-box-${face}`).classList.add("active");
+            update3DCube();
+        }
+
+        function updateStickerCounts() {
+            let counts = { "W": 0, "Y": 0, "R": 0, "O": 0, "B": 0, "G": 0 };
+
+            Object.values(faceData).forEach(colors => {
+                colors.forEach(c => counts[c]++);
+            });
+
+            const text = `W:${counts.W} Y:${counts.Y} R:${counts.R} O:${counts.O} B:${counts.B} G:${counts.G}`;
+            document.getElementById("validation-counts").innerText = text;
+
+            let isValid = true;
+            for (let c in counts) {
+                if (counts[c] !== 4 && Object.keys(faceData).length === 6) {
+                    isValid = false;
+                }
+            }
+            document.getElementById("validation-counts").style.color = isValid ? "var(--text-secondary)" : "#ffe2dd";
+        }
+
+        function checkGlobalValidity() {
+            let counts = { "W": 0, "Y": 0, "R": 0, "O": 0, "B": 0, "G": 0 };
+            Object.values(faceData).forEach(colors => {
+                colors.forEach(c => counts[c]++);
+            });
+            const allValid = Object.values(counts).every(v => v === 4);
+            document.getElementById("btn-solve").disabled = !allValid || Object.keys(faceData).length < 6;
+        }
+
+        async function resetAll() {
+            faceIdx = 0;
+            faceData = {};
+            activeColors = ["W", "W", "W", "W"];
+
+            FACE_ORDER.forEach(f => {
+                const box = document.getElementById(`face-box-${f}`);
+                box.innerHTML = `<div class="face-label">${f}</div>`;
+                box.className = `face-box pos-${f.toLowerCase()}`;
+            });
+
+            const videoBadge = document.getElementById("video-dir-badge");
+            videoBadge.removeAttribute("style");
+            const videoArrow = document.getElementById("video-dir-arrow");
+            videoArrow.removeAttribute("style");
+            const videoText = document.getElementById("video-dir-text");
+            videoText.removeAttribute("style");
+
+            updateUIState();
+            updateGridDisplay();
+            update3DCube();
+
+            // Also restart the camera so AE/AWB converge again, for more stable color recognition
+            try {
+                await fetch('/camera-restart', { method: 'POST' });
+            } catch (e) {
+                console.warn('Camera restart on reset failed:', e);
+            }
+            document.getElementById("btn-solve").disabled = true;
+            document.getElementById("solution-box").style.display = "none";
+        }
+
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "Space") {
+                e.preventDefault();
+                if (faceIdx < 6) captureFace();
+            } else if (e.code === "KeyR" || e.code === "Keyr") {
+                goToPrevFace();
+            }
+        });
+
+        function sendToSolver() {
+            document.getElementById("btn-solve").disabled = true;
+            document.getElementById("btn-solve").innerText = "Solving...";
+
+            fetch("/solve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(buildSolverFaceData())
+            })
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById("btn-solve").disabled = false;
+                    document.getElementById("btn-solve").innerText = "Solve Cube (PDDL)";
+
+                    if (data.status === "success") {
+                        const container = document.getElementById("steps-container");
+                        container.innerHTML = "";
+
+                        // Render Level 1: Abstract Rubik's Cube Solution
+                        const cubeSol = data.cube_solution || [];
+                        const cubeSolStr = cubeSol.map(m => m.replace("_PRIME", "'")).join("  ");
+                        
+                        container.innerHTML += `
+                            <div style="background: rgba(46, 170, 220, 0.08); border-left: 3.5px solid #2eaadc; padding: 12px; border-radius: 4px; margin-bottom: 18px;">
+                                <strong style="display: block; color: #ffffff; margin-bottom: 6px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;">
+                                    Abstract Rubik's Cube Solution (Level 1)
+                                </strong>
+                                <span style="font-family: 'Outfit', monospace; font-size: 1.25rem; font-weight: 700; color: #2eaadc; letter-spacing: 1px;">
+                                    ${cubeSolStr || "Already Solved"}
+                                </span>
+                            </div>
+                            <div style="margin-bottom: 10px;">
+                                <strong style="display: block; color: #ffffff; margin-bottom: 6px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;">
+                                    Robotic Physical Plan (Level 2 - PDDL)
+                                </strong>
+                            </div>
+                        `;
+
+                        // Render Level 2: Fast Downward physical steps
+                        data.solution.forEach((step, idx) => {
+                            const div = document.createElement("div");
+                            div.className = "step-item";
+
+                            let friendlyStep = step;
+                            if (step === "pick") friendlyStep = "Pick up the cube (Vertical Top-Down grasp)";
+                            else if (step === "pick_x") friendlyStep = "Pick up the cube along X axis (Squeeze X-faces)";
+                            else if (step === "pick_y") friendlyStep = "Pick up the cube along Y axis (Squeeze Y-faces)";
+                            else if (step === "change_pick") friendlyStep = "Change grasp: Place on fixture, rotate gripper 90°, and pick again";
+                            else if (step === "place") friendlyStep = "Place the cube on the table base fixture";
+                            else if (step === "tilt_x_pos") friendlyStep = "Tilt cube Forward (Front face to Top)";
+                            else if (step === "tilt_x_neg") friendlyStep = "Tilt cube Backward (Back face to Top)";
+                            else if (step === "tilt_y_pos") friendlyStep = "Tilt cube Rightward (Right face to Top)";
+                            else if (step === "tilt_y_neg") friendlyStep = "Tilt cube Leftward (Left face to Top)";
+                            else if (step === "tilt_x") friendlyStep = "Tilt cube around X (Left face to Top)";
+                            else if (step === "tilt_y") friendlyStep = "Tilt cube around Y (Front face to Top)";
+                            else if (step === "execute_u") friendlyStep = "Wrist rotation: Spin U face Clockwise";
+                            else if (step === "execute_u_prime") friendlyStep = "Wrist rotation: Spin U face Counter-Clockwise";
+                            else if (step === "execute_u2") friendlyStep = "Wrist rotation: Spin U face 180 degrees";
+                            else if (step === "execute_d") friendlyStep = "Wrist rotation: Spin D face Clockwise";
+                            else if (step === "execute_d_prime") friendlyStep = "Wrist rotation: Spin D face Counter-Clockwise";
+                            else if (step === "execute_d2") friendlyStep = "Wrist rotation: Spin D face 180 degrees";
+                            else if (step === "execute_r") friendlyStep = "Wrist rotation: Spin R face Clockwise";
+                            else if (step === "execute_r_prime") friendlyStep = "Wrist rotation: Spin R face Counter-Clockwise";
+                            else if (step === "execute_r2") friendlyStep = "Wrist rotation: Spin R face 180 degrees";
+                            else if (step === "execute_l") friendlyStep = "Wrist rotation: Spin L face Clockwise";
+                            else if (step === "execute_l_prime") friendlyStep = "Wrist rotation: Spin L face Counter-Clockwise";
+                            else if (step === "execute_l2") friendlyStep = "Wrist rotation: Spin L face 180 degrees";
+                            else if (step === "execute_f") friendlyStep = "Wrist rotation: Spin F face Clockwise";
+                            else if (step === "execute_f_prime") friendlyStep = "Wrist rotation: Spin F face Counter-Clockwise";
+                            else if (step === "execute_f2") friendlyStep = "Wrist rotation: Spin F face 180 degrees";
+                            else if (step === "execute_b") friendlyStep = "Wrist rotation: Spin B face Clockwise";
+                            else if (step === "execute_b_prime") friendlyStep = "Wrist rotation: Spin B face Counter-Clockwise";
+                            else if (step === "execute_b2") friendlyStep = "Wrist rotation: Spin B face 180 degrees";
+
+                            div.innerHTML = `<span class="step-num">Action ${idx + 1}</span> <span>${friendlyStep}</span>`;
+                            container.appendChild(div);
+                        });
+
+                        // Append the Execute button and Log area
+                        const runContainer = document.createElement("div");
+                        runContainer.style.marginTop = "20px";
+                        runContainer.style.borderTop = "1px solid rgba(255,255,255,0.1)";
+                        runContainer.style.paddingTop = "20px";
+                        runContainer.innerHTML = `
+                            <button class="btn-primary" id="btn-execute" onclick="executePlan()" style="width: 100%; background: linear-gradient(135deg, #e056fd 0%, #6807f9 100%); border: none; font-weight: 600; letter-spacing: 0.5px; height: 42px; font-family: 'Inter', sans-serif; font-size: 0.9rem; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(104, 7, 249, 0.3);">
+                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z"/>
+                                </svg>
+                                Execute Plan on Robot
+                            </button>
+                            <div id="execution-log-container" style="display: none; margin-top: 15px;">
+                                <strong style="display: block; color: #ffffff; margin-bottom: 6px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600;">
+                                    Robot Execution Log
+                                </strong>
+                                <pre id="execution-log" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 12px; max-height: 250px; overflow-y: auto; font-family: monospace; font-size: 0.75rem; color: #a5b1c2; white-space: pre-wrap; margin: 0; line-height: 1.4; text-align: left;"></pre>
+                            </div>
+                        `;
+                        container.appendChild(runContainer);
+
+                        update3DCube();
+
+                        document.getElementById("solution-box").style.display = "block";
+                        document.getElementById("solution-box").scrollIntoView({ behavior: "smooth" });
+                    } else {
+                        alert("Error: " + data.message);
+                    }
+                })
+                .catch(err => {
+                    document.getElementById("btn-solve").disabled = false;
+                    document.getElementById("btn-solve").innerText = "Solve Cube (PDDL)";
+                    alert("Connection error with solver: " + err);
+                });
+        }
+
+        function executePlan() {
+            const btn = document.getElementById("btn-execute");
+            const logContainer = document.getElementById("execution-log-container");
+            const logPre = document.getElementById("execution-log");
+            
+            if (!confirm("¿Seguro que deseas iniciar la ejecución física en el robot? Asegúrate de que el espacio esté libre de colisiones.")) {
+                return;
+            }
+            
+            btn.disabled = true;
+            btn.style.opacity = "0.7";
+            btn.innerHTML = `
+                <svg class="spinner" width="16" height="16" viewBox="0 0 50 50" style="margin-right: 8px; vertical-align: middle;">
+                    <circle class="path" cx="25" cy="25" r="20" fill="none" stroke="currentColor" stroke-width="5"></circle>
+                </svg>
+                Executing plan on myCobot Pro 450...
+            `;
+            
+            logContainer.style.display = "block";
+            logPre.innerText = "Conectando con el robot...\nEjecutando secuencia de acciones en myCobot Pro 450...\n(Por favor espera, esto puede tomar entre 1 y 2 minutos dependiendo de la longitud del plan)\n";
+            logPre.style.borderColor = "rgba(255, 255, 255, 0.1)";
+            logPre.scrollTop = logPre.scrollHeight;
+            
+            fetch("/execute", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" }
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.style.opacity = "1";
+                btn.innerHTML = `
+                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    Execute Plan on Robot
+                `;
+                
+                if (data.status === "success") {
+                    logPre.innerText += `\n[ÉXITO] ¡Plan completado con éxito en ${data.duration}s!\n\n`;
+                    logPre.innerText += data.log;
+                    logPre.style.borderColor = "rgba(46, 170, 220, 0.4)";
+                } else {
+                    logPre.innerText += `\n[ERROR] ${data.message}\n\n`;
+                    if (data.log) {
+                        logPre.innerText += data.log;
+                    }
+                    logPre.style.borderColor = "rgba(255, 94, 58, 0.4)";
+                }
+                logPre.scrollTop = logPre.scrollHeight;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.style.opacity = "1";
+                btn.innerHTML = `
+                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    Execute Plan on Robot
+                `;
+                logPre.innerText += `\n[ERROR DE CONEXIÓN] No se pudo conectar con el servidor: ${err}\n`;
+                logPre.style.borderColor = "rgba(255, 94, 58, 0.4)";
+                logPre.scrollTop = logPre.scrollHeight;
+            });
+        }
+
+        function getDominantColorName(colorsList) {
+            if (!colorsList || colorsList.length === 0) return "-";
+            const colorNames = {
+                "W": "White",
+                "Y": "Yellow",
+                "R": "Red",
+                "O": "Orange",
+                "B": "Blue",
+                "G": "Green"
+            };
+            let counts = {};
+            colorsList.forEach(c => counts[c] = (counts[c] || 0) + 1);
+            let dominant = colorsList[0];
+            let maxCount = 0;
+            for (let c in counts) {
+                if (counts[c] > maxCount) {
+                    maxCount = counts[c];
+                    dominant = c;
+                }
+            }
+            return colorNames[dominant] || dominant;
+        }
+
+        function update3DCube() {
+            const colorsMap = {
+                "W": "var(--cube-w-solid)",
+                "Y": "var(--cube-y-solid)",
+                "R": "var(--cube-r-solid)",
+                "O": "var(--cube-o-solid)",
+                "B": "var(--cube-b-solid)",
+                "G": "var(--cube-g-solid)"
+            };
+
+            FACE_ORDER.forEach(face => {
+                const colors = getCubeFaceColorsForView(face);
+                for (let i = 0; i < 4; i++) {
+                    const sticker = document.getElementById(`s3d-${face}-${i}`);
+                    if (!sticker) continue;
+                    if (colors && colors[i] !== undefined) {
+                        sticker.style.backgroundColor = colorsMap[colors[i]] || "var(--cube-empty)";
+                    } else {
+                        sticker.style.backgroundColor = "var(--cube-empty)";
+                    }
+                }
+            });
+
+            const upEl = document.getElementById("robot-color-up");
+            const frontEl = document.getElementById("robot-color-front");
+            const uColors = getCubeFaceColorsForView("U");
+            const fColors = getCubeFaceColorsForView("F");
+            if (upEl && uColors) {
+                upEl.innerText = getDominantColorName(uColors);
+            } else if (upEl) {
+                upEl.innerText = "-";
+            }
+            if (frontEl && fColors) {
+                frontEl.innerText = getDominantColorName(fColors);
+            } else if (frontEl) {
+                frontEl.innerText = "-";
+            }
+        }
+
+        // Drag to rotate implementation
+        let rotX = -20;
+        let rotY = -40;
+        const sceneEl = document.getElementById("interactive-scene");
+        const wrapperEl = document.getElementById("cube-wrapper-3d");
+        let isDragging = false;
+        let startX, startY;
+
+        sceneEl.addEventListener("mousedown", (e) => {
+            isDragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            sceneEl.style.cursor = "grabbing";
+        });
+
+        window.addEventListener("mousemove", (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            startX = e.clientX;
+            startY = e.clientY;
+
+            rotY += dx * 0.6;
+            rotX -= dy * 0.6;
+
+            if (rotX > 80) rotX = 80;
+            if (rotX < -80) rotX = -80;
+
+            wrapperEl.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (isDragging) {
+                isDragging = false;
+                sceneEl.style.cursor = "grab";
+            }
+        });
+
+        // Touch support
+        sceneEl.addEventListener("touchstart", (e) => {
+            if (e.touches.length === 1) {
+                isDragging = true;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+            }
+        });
+
+        window.addEventListener("touchmove", (e) => {
+            if (!isDragging || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - startX;
+            const dy = e.touches[0].clientY - startY;
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+
+            rotY += dx * 0.6;
+            rotX -= dy * 0.6;
+
+            if (rotX > 80) rotX = 80;
+            if (rotX < -80) rotX = -80;
+
+            wrapperEl.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+        });
+
+        window.addEventListener("touchend", () => {
+            isDragging = false;
+        });
+
+        // Initialize 3D Cube on startup
+        updateUIState();
+        update3DCube();
+    </script>
+</body>
+
+</html>

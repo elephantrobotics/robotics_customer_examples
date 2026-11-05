@@ -1,0 +1,22 @@
+# Requirements for myCobot Pro 450 — 2x2 Rubik's Cube Solver
+#
+# Python Standard Libraries:
+#   All local solvers, generators, and the scanner server use ONLY python standard libraries:
+#   - socketserver
+#   - http.server
+#   - xml.etree.ElementTree
+#   - xml.dom.minidom
+#   - multiprocessing
+#   - tempfile
+#   - subprocess
+#   - collections
+#   - csv
+#   - json
+#
+# No external pip packages are strictly required to run the web scanner or BFS solver.
+#
+# System-level dependencies:
+# - python3 (>= 3.8)
+# - pyrealsense2 (D435 camera, only needed by the scan server)
+# - pymycobot (myCobot Pro 450 control)
+# - fast-downward (optional PDDL planner; falls back to the Python planner when missing)
