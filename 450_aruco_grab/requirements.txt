@@ -1,0 +1,9 @@
+pymycobot==4.0.4
+numpy==1.26.4
+opencv-python==4.10.0.84
+opencv-contrib-python==4.10.0.84
+scipy==1.13.1
+pyrealsense2==2.55.1.6486
+
+
+
